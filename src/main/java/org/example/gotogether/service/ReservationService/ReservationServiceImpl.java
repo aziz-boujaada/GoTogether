@@ -111,6 +111,22 @@ public class ReservationServiceImpl implements ReservationService{
     }
 
     @Override
+    public List<ReservationResponseDto> allReservationsByDriver(Long driverId) {
+        return reservationRepository.findAllByDriverId(driverId)
+                .stream()
+                .map(reservationMapper::toResponseDto)
+                .toList();
+    }
+
+    @Override
+    public List<ReservationResponseDto> allReservationsForAdmin() {
+        return reservationRepository.findAllForAdmin()
+                .stream()
+                .map(reservationMapper::toResponseDto)
+                .toList();
+    }
+
+    @Override
     public BigDecimal calculTotal(Integer numberOfSeats, StopPoint departurePoint, StopPoint arrivalCity) {
         return arrivalCity.getPriceFromDeparture()
                 .subtract(departurePoint.getPriceFromDeparture())
@@ -185,6 +201,20 @@ public class ReservationServiceImpl implements ReservationService{
             }
         }
     }
+   public record reservationDto(
+           LocalDateTime dateDepare,
+           String villeDepare,
+           String villeArrival ,
+           BigDecimal total
 
+   ){}
 
+    public List<reservationDto> findRreservationByPassenger(Long passngerID){
+        return  reservationRepository.findAllByPassengerId(passngerID)
+                .stream()
+                .filter(r -> r.getStatus().equals(ReservationStatus.CONFIRMEE))
+                .map(r -> new reservationDto(r.getReservationDate() , r.getDeparturePoint().getCity() , r.getArrivalPoint().getCity(), r.getTotalPrice()))
+                .toList();
+
+    }
 }

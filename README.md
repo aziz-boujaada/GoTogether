@@ -170,6 +170,32 @@ Diagramme conceptuel simplifié ; il ne représente pas la stratégie physique d
 
 ## 📡 API REST
 
+### Authentification
+
+L'API utilise des JWT Bearer sans session ni cookie. Configurer `JWT_SECRET` avec
+une valeur aléatoire d'au moins 32 octets avant le démarrage. Sans `JWT_SECRET`
+valide, le backend ne démarre pas. La durée du jeton est réglable avec
+`JWT_EXPIRATION_MS` (1 heure par défaut) et l'origine du frontend avec
+`FRONTEND_ORIGIN` (`http://localhost:3000` par défaut).
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Créer un compte PASSENGER ou DRIVER |
+| POST | `/api/auth/login` | Vérifier les identifiants et obtenir un JWT |
+| GET | `/api/auth/me` | Obtenir le profil du compte authentifié |
+| POST | `/api/auth/logout` | Terminer le flux côté client (authentification requise) |
+
+Envoyer le jeton aux routes protégées avec `Authorization: Bearer <accessToken>`.
+L'inscription publique ADMIN est interdite et un permis est requis pour DRIVER.
+Les routes de gestion des utilisateurs sont réservées à ADMIN ; la création,
+modification et suppression des trajets et véhicules sont réservées à DRIVER ou
+ADMIN ; les réservations sont réservées à PASSENGER ou ADMIN. La consultation des
+trajets et véhicules reste publique.
+
+Le logout ne révoque pas un JWT déjà émis : le frontend efface son jeton en mémoire,
+mais un jeton volé reste utilisable jusqu'à son expiration. Une révocation immédiate
+nécessiterait une liste de révocation ou un autre mécanisme de révocation.
+
 ### Trajets
 
 | Méthode | Endpoint | Description |
@@ -180,6 +206,19 @@ Diagramme conceptuel simplifié ; il ne représente pas la stratégie physique d
 | PUT | `/api/trips/{id}` | Modifier un trajet |
 | DELETE | `/api/trips/{id}` | Supprimer un trajet |
 | GET | `/api/trips/search` | Rechercher des trajets |
+
+### Localisation
+
+| Méthode | Endpoint | Description |
+|---|---|---|
+| GET | `/api/locations/search?q={query}` | Rechercher des villes, communes et villages au Maroc |
+
+La recherche est publique et interroge Photon avec `countrycode=MA`. Les résultats
+incluent le nom, la région, les coordonnées et l'identifiant OpenStreetMap. Les
+requêtes de moins de 3 ou de plus de 100 caractères sont rejetées. Les réponses
+sont mises en cache pendant 12 heures par défaut et chaque adresse IP est limitée
+à 30 recherches par minute. L'interface affiche l'attribution
+« © OpenStreetMap contributors ».
 
 ### Réservations
 
@@ -248,6 +287,15 @@ spring.datasource.password=${DB_PASSWORD}
 ```
 
 Définir les variables d'environnement correspondantes avant le lancement. Ne jamais versionner les identifiants réels.
+Le backend écoute sur le port `8081` par défaut (`SERVER_PORT` permet de le modifier).
+Le frontend Vite écoute sur `http://localhost:3000` et utilise `VITE_API_BASE_URL`
+pour cibler l'API. Générer et exporter un secret local avant le lancement, par exemple
+avec `export JWT_SECRET="$(openssl rand -base64 48)"`.
+Le fournisseur Photon et ses délais peuvent être configurés avec `PHOTON_API_BASE_URL`,
+`PHOTON_CONNECT_TIMEOUT_MS` et `PHOTON_READ_TIMEOUT_MS`. `LOCATION_CACHE_TTL_MINUTES`
+et `LOCATION_RATE_LIMIT_PER_MINUTE` ajustent respectivement la durée du cache et
+la limite de recherche. Le service utilise `https://photon.komoot.io/api/` par défaut ;
+respecter les limites d'utilisation raisonnable de l'instance publique Photon.
 
 Depuis la racine du dépôt :
 
@@ -256,12 +304,12 @@ Depuis la racine du dépôt :
 ./mvnw spring-boot:run
 ```
 
-L'API est accessible sur `http://localhost:8080` si le port par défaut est conservé.
+L'API est accessible sur `http://localhost:8081` si le port par défaut est conservé.
 
 Documentation Swagger, si Springdoc est activé :
 
-- `http://localhost:8080/swagger-ui/index.html`
-- `http://localhost:8080/v3/api-docs`
+- `http://localhost:8081/swagger-ui/index.html`
+- `http://localhost:8081/v3/api-docs`
 
 ## 🧪 Vérifications et perspectives
 

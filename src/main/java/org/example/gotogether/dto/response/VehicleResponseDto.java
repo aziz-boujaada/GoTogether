@@ -7,6 +7,6 @@ public record VehicleResponseDto(
         String immatriculation,
         String couleur,
         Integer capacite,
-        UserResponseDto driver
+        VehicleDriverResponseDto driver
 ) {
 }

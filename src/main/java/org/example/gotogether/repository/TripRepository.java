@@ -9,13 +9,14 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface TripRepository extends JpaRepository<Trip , Long> {
-     boolean existsByVehicleIdAndStatusNot(
-             Long vehicleId,
-             TripStatus status
-     );
+    boolean existsByVehicleIdAndStatusIn(
+            Long vehicleId,
+            Collection<TripStatus> statuses
+    );
 
      @Query(""" 
                    SELECT DISTINCT t

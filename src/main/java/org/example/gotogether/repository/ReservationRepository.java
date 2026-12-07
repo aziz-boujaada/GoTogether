@@ -27,4 +27,38 @@ public interface ReservationRepository extends JpaRepository<Reservation , Long>
     );
 
     List<Reservation> findAllByPassengerId(Long passengerId);
+
+    @Query("""
+     SELECT r
+     FROM Reservation r
+     ORDER BY r.reservationDate DESC
+    """)
+    List<Reservation> findAllForAdmin();
+
+    @Query("""
+     SELECT r
+     FROM Reservation r
+     WHERE r.trip.driver.id = :driverId
+     ORDER BY r.reservationDate DESC
+    """)
+    List<Reservation> findAllByDriverId(@Param("driverId") Long driverId);
+
+   @Query("""
+  SELECT p.name , COUNT(r) AS total_res
+  FROM Reservation  r
+  JOIN Passenger  p ON r.passenger.id = p.id
+  WHERE r.status = :status
+  GROUP BY p.name
+  ORDER BY total_res desc
+""")
+
+    List<Object[]> countPassengerReservation(@Param("status") ReservationStatus status);
 }
+
+////  un passager veut voir ses réservations confirmées,
+///de la plus récente à la plus ancienne, avec la ville de départ,
+//// la ville d'arrivée, la date, le nombre de places et le prix total.
+
+
+
+

@@ -11,6 +11,7 @@ import org.example.gotogether.mapper.UserMapper;
 import org.example.gotogether.repository.DriverRepository;
 import org.example.gotogether.repository.UserRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 
@@ -20,15 +21,18 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final DriverRepository driverRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
     public UserServiceImpl(
             UserRepository userRepository,
             UserMapper userMapper,
-            DriverRepository driverRepository
+            DriverRepository driverRepository,
+            PasswordEncoder passwordEncoder
     ) {
         this.userRepository = userRepository;
         this.userMapper = userMapper;
         this.driverRepository = driverRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -38,7 +42,9 @@ public class UserServiceImpl implements UserService {
         if (userRepository.existsByEmail(request.email())) {
             throw new ResourceAlreadyExistException("this email already exist ");
         }
-        return userMapper.toResponse(userRepository.save(userMapper.toNewUser(request)));
+        User user = userMapper.toNewUser(request);
+        user.setPassword(passwordEncoder.encode(request.password()));
+        return userMapper.toResponse(userRepository.save(user));
     }
 
     @Override
@@ -49,6 +55,7 @@ public class UserServiceImpl implements UserService {
                 );
         validateRole(request);
         userMapper.updateExistingUser(user , request);
+        user.setPassword(passwordEncoder.encode(request.password()));
 
         return userMapper.toResponse(userRepository.save(user));
     }

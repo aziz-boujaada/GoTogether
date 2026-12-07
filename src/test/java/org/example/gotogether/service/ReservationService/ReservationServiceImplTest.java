@@ -175,6 +175,28 @@ class ReservationServiceImplTest {
     }
 
     @Test
+    void allReservationsByDriverMapsRepositoryResults() {
+        Reservation reservation = new Reservation();
+        ReservationResponseDto expected = response(ReservationStatus.CONFIRMEE);
+        when(reservationRepository.findAllByDriverId(11L)).thenReturn(List.of(reservation));
+        when(reservationMapper.toResponseDto(reservation)).thenReturn(expected);
+
+        assertEquals(List.of(expected), reservationService.allReservationsByDriver(11L));
+        verify(reservationRepository).findAllByDriverId(11L);
+    }
+
+    @Test
+    void allReservationsForAdminMapsRepositoryResults() {
+        Reservation reservation = new Reservation();
+        ReservationResponseDto expected = response(ReservationStatus.CONFIRMEE);
+        when(reservationRepository.findAllForAdmin()).thenReturn(List.of(reservation));
+        when(reservationMapper.toResponseDto(reservation)).thenReturn(expected);
+
+        assertEquals(List.of(expected), reservationService.allReservationsForAdmin());
+        verify(reservationRepository).findAllForAdmin();
+    }
+
+    @Test
     void calculTotalSubtractsDepartureFareAndMultipliesBySeatCount() {
         assertEquals(new BigDecimal("51.00"), reservationService.calculTotal(2, departure, arrival));
     }

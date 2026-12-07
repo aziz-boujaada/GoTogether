@@ -14,5 +14,7 @@ public interface ReservationService {
     ReservationResponseDto createReservation(CreateReservationRequestDto request);
     void cancelReservation(Long reservationId);
     List<ReservationResponseDto> allReservations(Long passengerId);
+    List<ReservationResponseDto> allReservationsByDriver(Long driverId);
+    List<ReservationResponseDto> allReservationsForAdmin();
     BigDecimal calculTotal(Integer numberOfSeats , StopPoint departurePoint , StopPoint arrivalCity);
 }

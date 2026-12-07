@@ -2,6 +2,7 @@ package org.example.gotogether.service.TripService;
 
 import jakarta.transaction.Transactional;
 import org.example.gotogether.dto.request.CreateTripRequestDto;
+import org.example.gotogether.dto.response.DriverProfileResponseDto;
 import org.example.gotogether.dto.response.TripResponseDto;
 import org.example.gotogether.entity.Driver;
 import org.example.gotogether.entity.StopPoint;
@@ -15,6 +16,7 @@ import org.example.gotogether.mapper.StopPointMapper;
 import org.example.gotogether.mapper.TripMapper;
 import org.example.gotogether.repository.TripRepository;
 import org.example.gotogether.repository.VehicleRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -43,7 +45,7 @@ public class TripServiceImpl implements TripService{
     @Transactional
     public TripResponseDto createTrip(CreateTripRequestDto request) {
 
-        validDuplicatePublication(request);
+        validateDuplicatePublication(request);
         Vehicle vehicle = getVehicle(request.vehicleId());
         Driver driver = vehicle.getDriver();
         validateSeats(request.proposedSeats(), vehicle.getCapacite());
@@ -95,12 +97,59 @@ public class TripServiceImpl implements TripService{
     }
 
     @Override
+    @Transactional
+    public DriverProfileResponseDto findDriverProfileByTripId(Long tripId) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found"));
+        Driver driver = trip.getDriver();
+        return new DriverProfileResponseDto(
+                driver.getId(),
+                driver.getName(),
+                driver.getEmail(),
+                driver.getPhone()
+        );
+    }
+
+    @Override
     public void delete(Long id) {
         Trip trip = tripRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip not found"));
 
         tripRepository.delete(trip);
 
+    }
+
+    @Override
+    @Transactional
+    public TripResponseDto cancelTrip(Long id, Long userId, boolean admin) {
+        Trip trip = getTripForMutation(id, userId, admin);
+        validateActiveTrip(trip);
+        trip.setStatus(TripStatus.ANNULE);
+        return tripMapper.toResponseDto(tripRepository.save(trip));
+    }
+
+    @Override
+    @Transactional
+    public TripResponseDto completeTrip(Long id, Long userId, boolean admin) {
+        Trip trip = getTripForMutation(id, userId, admin);
+        validateActiveTrip(trip);
+        trip.setStatus(TripStatus.TERMINE);
+        return tripMapper.toResponseDto(tripRepository.save(trip));
+    }
+
+    private Trip getTripForMutation(Long id, Long userId, boolean admin) {
+        Trip trip = tripRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip not found"));
+        if (!admin && !trip.getDriver().getId().equals(userId)) {
+            throw new AccessDeniedException("You can only manage your own trips");
+        }
+        return trip;
+    }
+
+    private void validateActiveTrip(Trip trip) {
+        if (trip.getStatus() != TripStatus.PUBLIE && trip.getStatus() != TripStatus.COMPLET) {
+            throw new InvalidValueException("Only published or full trips can be changed");
+        }
     }
 
     private Vehicle getVehicle(Long id){
@@ -136,15 +185,23 @@ public class TripServiceImpl implements TripService{
             previousTime = stopPoint.getPassageTime();
         }
     }
-    private void validDuplicatePublication(CreateTripRequestDto requestDto){
+    private void validateDuplicatePublication(
+            CreateTripRequestDto requestDto
+    ) {
+        boolean hasActiveTrip =
+                tripRepository.existsByVehicleIdAndStatusIn(
+                        requestDto.vehicleId(),
+                        List.of(
+                                TripStatus.PUBLIE,
+                                TripStatus.COMPLET
+                        )
+                );
 
-       boolean hasActiveTrip = tripRepository.existsByVehicleIdAndStatusNot(
-               requestDto.vehicleId(),
-               TripStatus.COMPLET
-       );
-       if(hasActiveTrip){
-           throw new ResourceAlreadyExistException("This vehicle already has an active trip ");
-       }
+        if (hasActiveTrip) {
+            throw new ResourceAlreadyExistException(
+                    "This vehicle already has an active trip"
+            );
+        }
     }
 
     private void validPrices(List<StopPoint> stopPoints){

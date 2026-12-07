@@ -1,70 +1,93 @@
 package org.example.gotogether.adviceController;
 
 
-import jakarta.servlet.http.HttpServletRequest;
-import org.example.gotogether.dto.response.ApiResponseDto;
+import org.example.gotogether.dto.response.ApiErrorResponse;
+import org.example.gotogether.exception.InvalidCredentialsException;
 import org.example.gotogether.exception.InvalidValueException;
+import org.example.gotogether.exception.FieldApiException;
 import org.example.gotogether.exception.RequiredArgumentException;
 import org.example.gotogether.exception.ResourceAlreadyExistException;
 import org.example.gotogether.exception.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    private ResponseEntity<ApiResponseDto> buildResponse(
-            HttpServletRequest request,
+    private ResponseEntity<ApiErrorResponse> buildResponse(
             HttpStatus status,
-            String message
+            String message,
+            Map<String, String> errors
     ) {
-        ApiResponseDto apiErrorResponseDto = new ApiResponseDto(
-                LocalDateTime.now(),
-                status.value(),
-                status.getReasonPhrase(),
-                message,
-                request.getRequestURI()
-        );
-        return ResponseEntity.status(status).body(apiErrorResponseDto);
+        return ResponseEntity.status(status).body(new ApiErrorResponse(message, errors));
     }
 
-    /// handle resource not found exception
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ApiResponseDto> handleResourceNotFound(
-            ResourceNotFoundException exception,
-            HttpServletRequest request
+    public ResponseEntity<ApiErrorResponse> handleResourceNotFound(
+            ResourceNotFoundException exception
     ) {
-        return buildResponse(request, HttpStatus.NOT_FOUND, exception.getMessage());
+        return buildResponse(HttpStatus.NOT_FOUND, exception.getMessage(), Map.of());
     }
 
-    /// handle invalid value exception
     @ExceptionHandler(InvalidValueException.class)
-    public ResponseEntity<ApiResponseDto> handleInvalidValue(
-            InvalidValueException exception,
-            HttpServletRequest request
+    public ResponseEntity<ApiErrorResponse> handleInvalidValue(
+            InvalidValueException exception
     ) {
-        return buildResponse(request, HttpStatus.BAD_REQUEST, exception.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), Map.of());
     }
 
-    /// handle the resource already exist exception
+    @ExceptionHandler(FieldApiException.class)
+    public ResponseEntity<ApiErrorResponse> handleFieldApiException(FieldApiException exception) {
+        return buildResponse(
+                exception.getStatus(),
+                exception.getMessage(),
+                Map.of(exception.getField(), exception.getMessage())
+        );
+    }
+
     @ExceptionHandler(ResourceAlreadyExistException.class)
-    public ResponseEntity<ApiResponseDto> handleResourceAlreadyExist(
-            ResourceAlreadyExistException exception,
-            HttpServletRequest request
+    public ResponseEntity<ApiErrorResponse> handleResourceAlreadyExist(
+            ResourceAlreadyExistException exception
     ) {
-        return buildResponse(request , HttpStatus.CONFLICT , exception.getMessage());
+        return buildResponse(HttpStatus.CONFLICT, exception.getMessage(), Map.of());
     }
 
-
-    /// handle the resource already exist exception
     @ExceptionHandler(RequiredArgumentException.class)
-    public ResponseEntity<ApiResponseDto> handleRequiredArgument(
-            RequiredArgumentException exception,
-            HttpServletRequest request
+    public ResponseEntity<ApiErrorResponse> handleRequiredArgument(
+            RequiredArgumentException exception
     ) {
-        return buildResponse(request , HttpStatus.BAD_REQUEST , exception.getMessage());
+        return buildResponse(HttpStatus.BAD_REQUEST, exception.getMessage(), Map.of());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidCredentials() {
+        return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid email or password", Map.of());
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
+        Map<String, String> errors = new LinkedHashMap<>();
+        for (FieldError fieldError : exception.getBindingResult().getFieldErrors()) {
+            errors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage());
+        }
+        return buildResponse(HttpStatus.BAD_REQUEST, "Request validation failed", errors);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiErrorResponse> handleUnreadableRequest() {
+        return buildResponse(HttpStatus.BAD_REQUEST, "Malformed request body", Map.of());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataConflict() {
+        return buildResponse(HttpStatus.CONFLICT, "The request conflicts with an existing resource", Map.of());
     }
 }

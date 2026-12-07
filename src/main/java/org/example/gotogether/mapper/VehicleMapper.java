@@ -9,8 +9,7 @@ import org.mapstruct.*;
 import java.util.List;
 
 @Mapper(
-        componentModel = "spring",
-        uses = {UserMapper.class}
+        componentModel = "spring"
 )
 public interface VehicleMapper {
 
@@ -18,7 +17,6 @@ public interface VehicleMapper {
     @Mapping(target = "driver", ignore = true)
     Vehicle toEntity(CreateVehicleRequest request);
 
-    @Mapping(target = "driver", source = "driver")
     VehicleResponseDto toResponse(Vehicle vehicle);
 
     List<VehicleResponseDto> toResponseList(List<Vehicle> vehicles);
