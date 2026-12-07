@@ -1,0 +1,65 @@
+services:
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: gotogether-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - gotogether-network
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: gotogether-api:1.0
+    container_name: gotogether-api
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:8081:8081"
+
+    environment:
+      SERVER_PORT: 8081
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+
+      DDL_AUTO: ${DDL_AUTO:-update}
+      SHOW_SQL: ${SHOW_SQL:-false}
+
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    networks:
+      - gotogether-network
+
+volumes:
+  postgres_data:
+
+networks:
+  gotogether-network:
+    driver: bridge
